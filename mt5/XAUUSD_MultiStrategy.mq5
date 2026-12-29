@@ -103,6 +103,211 @@ string VoteText(const int vote)
   }
 
 //+------------------------------------------------------------------+
+bool IsPivotHigh(const MqlRates &rates[], const int shift, const int half)
+  {
+   if(shift + half >= ArraySize(rates) || shift - half < 0) return false;
+   double h = rates[shift].high;
+   for(int i = shift - half; i <= shift + half; i++)
+      if(rates[i].high > h) return false;
+   return true;
+  }
+
+//+------------------------------------------------------------------+
+bool IsPivotLow(const MqlRates &rates[], const int shift, const int half)
+  {
+   if(shift + half >= ArraySize(rates) || shift - half < 0) return false;
+   double l = rates[shift].low;
+   for(int i = shift - half; i <= shift + half; i++)
+      if(rates[i].low < l) return false;
+   return true;
+  }
+
+//+------------------------------------------------------------------+
+void AddElliottSmcIctVotes(StrategyVote &votes[], const MqlRates &rates[])
+  {
+   const int half = 3;
+   const int bars = ArraySize(rates);
+   if(bars < 80)
+     {
+      AddVote(votes, "Structure data", 0, "Not enough bars for Elliott / SMC / ICT");
+      return;
+     }
+
+   double close1 = rates[1].close;
+   double high1 = rates[1].high;
+   double low1 = rates[1].low;
+
+   double sh1 = 0.0, sh2 = 0.0, sl1 = 0.0, sl2 = 0.0;
+   int shCount = 0, slCount = 0;
+   for(int i = 2; i < bars - half - 1 && (shCount < 2 || slCount < 2); i++)
+     {
+      if(IsPivotHigh(rates, i, half))
+        {
+         if(shCount == 0) sh1 = rates[i].high;
+         else if(shCount == 1) sh2 = rates[i].high;
+         shCount++;
+        }
+      if(IsPivotLow(rates, i, half))
+        {
+         if(slCount == 0) sl1 = rates[i].low;
+         else if(slCount == 1) sl2 = rates[i].low;
+         slCount++;
+        }
+     }
+
+   if(shCount >= 2 && slCount >= 2)
+     {
+      bool hh = sh1 > sh2;
+      bool hl = sl1 > sl2;
+      bool lh = sh1 < sh2;
+      bool ll = sl1 < sl2;
+      if(hh && hl)
+         AddVote(votes, "SMC structure (BOS)", 1, "Higher high and higher low — bullish structure");
+      else if(lh && ll)
+         AddVote(votes, "SMC structure (BOS)", -1, "Lower high and lower low — bearish structure");
+      else
+         AddVote(votes, "SMC structure (BOS)", 0, "Swing structure is mixed");
+     }
+   else
+      AddVote(votes, "SMC structure (BOS)", 0, "Need more swing highs/lows");
+
+   if(shCount >= 1 && slCount >= 1)
+     {
+      if(close1 > sh1)
+         AddVote(votes, "ICT CHoCH / BOS", 1, "Close broke above the last swing high");
+      else if(close1 < sl1)
+         AddVote(votes, "ICT CHoCH / BOS", -1, "Close broke below the last swing low");
+      else if(shCount >= 2 && high1 > sh2 && close1 < sh2)
+         AddVote(votes, "ICT CHoCH / BOS", -1, "Swept buy-side liquidity then closed back below the high");
+      else if(slCount >= 2 && low1 < sl2 && close1 > sl2)
+         AddVote(votes, "ICT CHoCH / BOS", 1, "Swept sell-side liquidity then closed back above the low");
+      else
+         AddVote(votes, "ICT CHoCH / BOS", 0, "No clear break or shift on the last closed bar");
+     }
+   else
+      AddVote(votes, "ICT CHoCH / BOS", 0, "Need swing highs and lows for structure shift");
+
+   double rangeHigh = rates[2].high;
+   double rangeLow = rates[2].low;
+   for(int i = 2; i <= 62 && i < bars; i++)
+     {
+      if(rates[i].high > rangeHigh) rangeHigh = rates[i].high;
+      if(rates[i].low < rangeLow) rangeLow = rates[i].low;
+     }
+   double eq = (rangeHigh + rangeLow) / 2.0;
+   if(rangeHigh > rangeLow)
+     {
+      if(close1 < eq)
+         AddVote(votes, "SMC premium / discount", 1, "Price is in discount below equilibrium — buy zone bias");
+      else if(close1 > eq)
+         AddVote(votes, "SMC premium / discount", -1, "Price is in premium above equilibrium — sell zone bias");
+      else
+         AddVote(votes, "SMC premium / discount", 0, "Price is at equilibrium");
+     }
+   else
+      AddVote(votes, "SMC premium / discount", 0, "Range is too flat");
+
+   bool fvgBuy = false, fvgSell = false;
+   for(int j = 3; j <= 8 && j < bars - 1; j++)
+     {
+      if(rates[j].low > rates[j + 2].high)
+         if(low1 <= rates[j].low && close1 >= rates[j + 2].high)
+            fvgBuy = true;
+      if(rates[j].high < rates[j + 2].low)
+         if(high1 >= rates[j].high && close1 <= rates[j + 2].low)
+            fvgSell = true;
+     }
+   if(fvgBuy)
+      AddVote(votes, "SMC fair value gap", 1, "Bullish FVG overlap — price reacting in the gap");
+   else if(fvgSell)
+      AddVote(votes, "SMC fair value gap", -1, "Bearish FVG overlap — price reacting in the gap");
+   else
+      AddVote(votes, "SMC fair value gap", 0, "No active FVG reaction on the last bar");
+
+   bool obBuy = false, obSell = false;
+   for(int j = 3; j <= 25 && j < bars - 2; j++)
+     {
+      double bodyPrev = rates[j + 1].close - rates[j + 1].open;
+      double span = rates[j].high - rates[j].low;
+      double move = rates[j].close - rates[j + 1].open;
+      if(bodyPrev < 0 && move > span * 0.6)
+         if(low1 <= MathMax(rates[j + 1].open, rates[j + 1].close) && close1 > rates[j + 1].open)
+            obBuy = true;
+      if(bodyPrev > 0 && move < -span * 0.6)
+         if(high1 >= MathMin(rates[j + 1].open, rates[j + 1].close) && close1 < rates[j + 1].open)
+            obSell = true;
+     }
+   if(obBuy)
+      AddVote(votes, "SMC order block", 1, "Bullish order block mitigated and held");
+   else if(obSell)
+      AddVote(votes, "SMC order block", -1, "Bearish order block mitigated and held");
+   else
+      AddVote(votes, "SMC order block", 0, "No order-block reaction");
+
+   if(shCount >= 2 && slCount >= 2)
+     {
+      if(sh1 > sh2 && sl1 > sl2)
+         AddVote(votes, "Elliott impulse", 1, "Swings align with an upward impulse");
+      else if(sh1 < sh2 && sl1 < sl2)
+         AddVote(votes, "Elliott impulse", -1, "Swings align with a downward impulse");
+      else
+         AddVote(votes, "Elliott impulse", 0, "No clean impulse structure");
+     }
+   else
+      AddVote(votes, "Elliott impulse", 0, "Not enough swings for Elliott count");
+
+   double leg = sh1 - sl1;
+   if(leg > 0.0 && slCount >= 2)
+     {
+      double retrace = MathAbs(sl1 - sl2) / leg;
+      if(retrace >= 0.38 && retrace <= 0.62)
+         AddVote(votes, "Elliott ABC correction", 1, "Pullback finished near the 38–62% zone — long bias");
+      else
+         AddVote(votes, "Elliott ABC correction", 0, "No ABC completion at Fib retrace");
+     }
+   else if(leg < 0.0 && shCount >= 2)
+     {
+      double retrace = MathAbs(sh1 - sh2) / MathAbs(leg);
+      if(retrace >= 0.38 && retrace <= 0.62)
+         AddVote(votes, "Elliott ABC correction", -1, "Pullback finished near the 38–62% zone — short bias");
+      else
+         AddVote(votes, "Elliott ABC correction", 0, "No ABC completion at Fib retrace");
+     }
+   else
+      AddVote(votes, "Elliott ABC correction", 0, "Swing span too small for ABC");
+
+   if(leg != 0.0)
+     {
+      double pullback = (close1 - sl1) / leg;
+      if(leg > 0 && pullback <= -0.62 && pullback >= -0.79)
+         AddVote(votes, "ICT optimal trade entry (OTE)", 1, "Long OTE in the 62–79% retrace of the last bullish leg");
+      else if(leg < 0 && pullback >= 0.62 && pullback <= 0.79)
+         AddVote(votes, "ICT optimal trade entry (OTE)", -1, "Short OTE in the 62–79% retrace of the last bearish leg");
+      else
+         AddVote(votes, "ICT optimal trade entry (OTE)", 0, "Price is outside the OTE pocket");
+     }
+   else
+      AddVote(votes, "ICT optimal trade entry (OTE)", 0, "Last leg too small for OTE");
+
+   MqlDateTime gmt;
+   datetime barUtc = rates[1].time + (TimeGMT() - TimeCurrent());
+   TimeToStruct(barUtc, gmt);
+   bool london = (gmt.hour >= 7 && gmt.hour < 11);
+   bool ny = (gmt.hour >= 12 && gmt.hour < 16);
+   if(london || ny)
+     {
+      if(close1 > rates[6].close)
+         AddVote(votes, "ICT kill zone", 1, "London/NY kill zone (UTC) with short-term bullish delivery");
+      else if(close1 < rates[6].close)
+         AddVote(votes, "ICT kill zone", -1, "London/NY kill zone (UTC) with short-term bearish delivery");
+      else
+         AddVote(votes, "ICT kill zone", 0, "Inside kill zone but direction is flat");
+     }
+   else
+      AddVote(votes, "ICT kill zone", 0, "Outside London/NY kill zone (UTC hours 07–11 and 12–16)");
+  }
+
+//+------------------------------------------------------------------+
 bool LoadMarket(MqlRates &rates[], double &emaFast[], double &emaSlow[], double &smaRegime[],
                 double &rsi[], double &macdMain[], double &macdSignal[],
                 double &bbUpper[], double &bbLower[],
@@ -111,7 +316,7 @@ bool LoadMarket(MqlRates &rates[], double &emaFast[], double &emaSlow[], double 
                 double &cci[], double &atr[], double &emaHigher[],
                 double &tenkan[], double &kijun[])
   {
-   int needBars = 80;
+   int needBars = 220;
    if(InpDonchianPeriod + 5 > needBars) needBars = InpDonchianPeriod + 5;
    if(InpRocPeriod + 5 > needBars) needBars = InpRocPeriod + 5;
    if(InpSmaRegime + 5 > needBars) needBars = InpSmaRegime + 5;
@@ -345,6 +550,8 @@ void AnalyzeStrategies(StrategyVote &votes[])
       AddVote(votes, "Trend pullback", -1, "Downtrend pullback toward EMA50 with firm RSI");
    else
       AddVote(votes, "Trend pullback", 0, "No clean pullback entry");
+
+   AddElliottSmcIctVotes(votes, rates);
   }
 
 //+------------------------------------------------------------------+

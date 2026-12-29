@@ -1,4 +1,4 @@
-"""Same 18-strategy vote board as XAUUSD_MultiStrategy.mq5."""
+"""Multi-strategy vote board (classic indicators + Elliott / SMC / ICT)."""
 
 from __future__ import annotations
 
@@ -63,6 +63,7 @@ def analyze_strategies(
     prev_day_high: float,
     prev_day_low: float,
     config: AnalyzerConfig | None = None,
+    bar_time_unix: int | None = None,
 ) -> list[StrategyVote]:
     cfg = config or AnalyzerConfig()
     votes: list[StrategyVote] = []
@@ -271,6 +272,9 @@ def analyze_strategies(
     else:
         add("Trend pullback", 0, "No clean pullback entry")
 
+    from structure_smc import append_elliott_smc_ict_votes
+
+    append_elliott_smc_ict_votes(votes, open_, high, low, close, bar_time_unix)
     return votes
 
 

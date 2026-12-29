@@ -1,6 +1,6 @@
 # XAUUSD multi-strategy analyzer for MetaTrader 5
 
-This is an MT5 Expert Advisor for gold. It reads the XAUUSD chart, scores 18 strategies, and prints a BUY / SELL / WAIT consensus on the chart.
+This is an MT5 Expert Advisor for gold. It reads the XAUUSD chart, scores classic indicators plus **Elliott Wave**, **SMC**, and **ICT** structure rules, and prints a BUY / SELL / WAIT consensus on the chart.
 
 Trading is **off** by default. The EA analyzes only until you set `InpEnableTrading` to true. Compile it in MetaEditor on Windows or macOS. This Linux workspace cannot run MetaTrader 5.
 
@@ -35,7 +35,21 @@ Trading is **off** by default. The EA analyzes only until you set `InpEnableTrad
 17. Previous-day high / low
 18. Trend pullback
 
+**Elliott / SMC / ICT (added votes)**
+
+19. SMC structure (BOS) — swing highs/lows  
+20. ICT CHoCH / BOS — break or liquidity sweep  
+21. SMC premium / discount — equilibrium of recent range  
+22. SMC fair value gap (FVG)  
+23. SMC order block  
+24. Elliott impulse — swing alignment  
+25. Elliott ABC correction — 38–62% retrace  
+26. ICT optimal trade entry (OTE) — 62–79% retrace  
+27. ICT kill zone — London/NY session bias (UTC)
+
 The consensus needs at least 6 agreeing votes and a score of +3 or -3.
+
+Structure rules are **automated heuristics** (not manual wave counting). Use them together with the indicator votes, not alone.
 
 ## Python bridge (same analyzer logic)
 

@@ -84,7 +84,14 @@ def _rates_arrays(symbol: str, timeframe: int, count: int):
 def run_analysis(symbol: str, config: AnalyzerConfig | None = None) -> str:
     cfg = config or AnalyzerConfig()
     need = max(cfg.sma_regime + 10, 220)
-    open_, high, low, close = _rates_arrays(symbol, TIMEFRAME_SIGNAL, need)
+    rates = mt5.copy_rates_from_pos(symbol, TIMEFRAME_SIGNAL, 0, need)
+    if rates is None or len(rates) < need // 2:
+        raise RuntimeError(f"Not enough {symbol} history: {mt5.last_error()}")
+    open_ = rates["open"].astype(float)
+    high = rates["high"].astype(float)
+    low = rates["low"].astype(float)
+    close = rates["close"].astype(float)
+    bar_time = int(rates[-2]["time"])
 
     h_open, h_high, h_low, h_close = _rates_arrays(symbol, TIMEFRAME_HIGHER, 120)
     higher_close = float(h_close[-2])
@@ -107,6 +114,7 @@ def run_analysis(symbol: str, config: AnalyzerConfig | None = None) -> str:
         prev_day_high,
         prev_day_low,
         cfg,
+        bar_time,
     )
     buy, sell, wait, score = tally(votes)
     decision = consensus(buy, sell, score, cfg.min_votes)
