@@ -37,6 +37,36 @@ Trading is **off** by default. The EA analyzes only until you set `InpEnableTrad
 
 The consensus needs at least 6 agreeing votes and a score of +3 or -3.
 
+## Python bridge (same analyzer logic)
+
+Use this when you want Python to talk to your **running MT5 app** (official `MetaTrader5` package). It pulls XAUUSD candles from the terminal and prints the same 18-strategy board as the EA.
+
+**Requirements:** Windows or macOS, MetaTrader 5 installed, terminal open and logged in (demo is fine).
+
+```bash
+cd mt5/python
+pip install -r requirements.txt
+python mt5_client.py
+```
+
+Optional environment variables:
+
+| Variable | Purpose |
+|---|---|
+| `MT5_PATH` | Path to `terminal64.exe` if auto-detect fails |
+| `MT5_LOGIN` | Account number (only if the terminal is not already logged in) |
+| `MT5_PASSWORD` | Account password |
+| `MT5_SERVER` | Broker server name |
+
+Examples:
+
+```bash
+python mt5_client.py --symbol XAUUSD
+python mt5_client.py --watch
+```
+
+Analysis only — this Python script does not send orders.
+
 ## Notes
 
 - Attach it to a gold symbol such as `XAUUSD`.
