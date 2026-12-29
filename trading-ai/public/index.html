@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paper Trading AI</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">AI</span>
+        <div>
+          <strong>Paper Trading AI</strong>
+          <p>Live charts, indicator signals, virtual cash</p>
+        </div>
+      </div>
+      <div class="stats" id="header-stats">
+        <div><span>Equity</span><b id="stat-equity">—</b></div>
+        <div><span>Cash</span><b id="stat-cash">—</b></div>
+        <div><span>Open P&amp;L</span><b id="stat-pnl">—</b></div>
+      </div>
+      <p class="disclaimer">Paper trading only. Not financial advice. No real orders.</p>
+    </header>
+
+    <main class="desk">
+      <aside class="panel watchlist-panel">
+        <div class="panel-head">
+          <h2>Watchlist</h2>
+          <button type="button" id="scan-btn" class="ghost">Scan</button>
+        </div>
+        <form id="search-form" class="search">
+          <input id="search-input" type="search" placeholder="Add AAPL, BTC-USD, NVDA…" autocomplete="off" />
+          <button type="submit">Add</button>
+        </form>
+        <ul id="search-results" class="search-results" hidden></ul>
+        <ul id="watchlist" class="watchlist"></ul>
+      </aside>
+
+      <section class="panel chart-panel">
+        <div class="symbol-head">
+          <div>
+            <h1 id="symbol-title">Loading…</h1>
+            <p id="symbol-meta" class="muted">Fetching market data</p>
+          </div>
+          <div class="price-block">
+            <b id="symbol-price">—</b>
+            <span id="symbol-change">—</span>
+          </div>
+        </div>
+        <div class="range-row" id="range-row">
+          <button type="button" data-range="1d">1D</button>
+          <button type="button" data-range="5d">5D</button>
+          <button type="button" data-range="1mo">1M</button>
+          <button type="button" data-range="3mo">3M</button>
+          <button type="button" data-range="6mo" class="active">6M</button>
+          <button type="button" data-range="1y">1Y</button>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="price-chart" width="900" height="380"></canvas>
+        </div>
+        <div class="indicator-strip" id="indicator-strip"></div>
+        <article class="analysis" id="analysis-card">
+          <div class="analysis-top">
+            <span class="signal-pill hold" id="signal-pill">Hold</span>
+            <span id="signal-score" class="muted">Score —</span>
+          </div>
+          <h3 id="analysis-headline">The assistant is reading the chart.</h3>
+          <ul id="analysis-reasons"></ul>
+        </article>
+      </section>
+
+      <aside class="panel side-panel">
+        <div class="ticket">
+          <h2>Paper ticket</h2>
+          <p class="muted" id="ticket-symbol">Select a symbol</p>
+          <label>
+            Quantity
+            <input id="qty-input" type="number" min="0.0001" step="any" value="1" />
+          </label>
+          <div class="ticket-actions">
+            <button type="button" id="buy-btn" class="buy">Buy</button>
+            <button type="button" id="sell-btn" class="sell">Sell</button>
+          </div>
+          <p id="ticket-msg" class="ticket-msg"></p>
+        </div>
+
+        <div class="chat">
+          <h2>Ask the AI</h2>
+          <div id="chat-log" class="chat-log"></div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" type="text" placeholder="Analyze NVDA, scan watchlist, portfolio…" autocomplete="off" />
+            <button type="submit">Send</button>
+          </form>
+        </div>
+      </aside>
+    </main>
+
+    <section class="panel blotter">
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="positions">Positions</button>
+        <button type="button" class="tab" data-tab="history">Trade history</button>
+        <button type="button" id="reset-btn" class="ghost reset">Reset paper account</button>
+      </div>
+      <div id="positions-view"></div>
+      <div id="history-view" hidden></div>
+    </section>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
